@@ -1,10 +1,11 @@
 const express = require('express')
 const db = require('../utils/db')
 const {success, error} = require('../utils/apiResponse')
-
+require('dotenv').config()
+const {authenticate}=require('../auth.js')
 const router = express.Router()
 //Course Management
-router.get("/",async(req,res)=>
+router.get("/",authenticate,async(req,res,next)=>
 {
     try {
         const[rows ]=await db.execute('SELECT * FROM Courses');
@@ -17,7 +18,7 @@ router.get("/",async(req,res)=>
         res.status(500).json(error("Internal server error"))
     }
 })
-router.get("/:courseid",async(req,res)=>
+router.get("/:courseid",authenticate,async(req,res)=>
 {   
     try {
         const sql='SELECT * FROM courses WHERE course_id=?'
@@ -33,7 +34,7 @@ router.get("/:courseid",async(req,res)=>
 })
 
 
-router.post("/",async(req,res)=>
+router.post("/",authenticate,async(req,res)=>
 {
     try {
         const sql='INSERT INTO courses (course_name, description, start_date,end_date,total_planned_hours,status) VALUES (?, ?, ?, ?, ?,?)';
@@ -48,7 +49,7 @@ router.post("/",async(req,res)=>
         res.status(500).json(error("Internal server error"))
     }
 })
-router.put("/:courseid",async(req,res)=>
+router.put("/:courseid",authenticate,async(req,res)=>
 {
     try {
         const sql = 'UPDATE courses SET course_name=?, description=?, start_date=?, end_date=?, total_planned_hours=? WHERE course_id=?';
