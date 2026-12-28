@@ -101,6 +101,7 @@ router.delete("/:course_id", authenticate, async (req, res) => {
       res.status(404).json(error("Course not found"));
     }
   } catch (err) {
+    console.error(err);
     res.status(500).json(error("Unable to delete course"));
   }
 });
