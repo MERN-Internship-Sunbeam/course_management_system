@@ -1,11 +1,11 @@
 const express = require("express");
 const db = require("../utils/db");
-const { success, error } = require("../utils/apiResponse");
-const { authenticate: authentication } = require("../auth.js");
+const { success, error } = require("../Utils/util");
+const { authenticate, authorize } = require("../Middlewares/auth");
 
 const router = express.Router();
 
-router.get("/my-schedules", authentication, async (req, res) => {
+router.get("/my", authenticate, authorize("Staff"), async (req, res) => {
   try {
     const sql = `SELECT 
     ds.schedule_id,
@@ -38,7 +38,7 @@ ORDER BY ds.schedule_date, ds.start_time`;
     res.status(500).json(error("Unable to load daily schedule"));
   }
 });
-router.get("/all", authentication, async (req, res) => {
+router.get("/all", authenticate, authorize("Admin"), async (req, res) => {
   try {
     const sql = `SELECT
     ds.schedule_id,
@@ -80,9 +80,13 @@ ORDER BY ds.schedule_date, ds.start_time`;
     res.status(500).json(error("Unable to load daily schedule"));
   }
 });
-router.get("/:schedule_id", authentication, async (req, res) => {
-  try {
-    const sql = `SELECT
+router.get(
+  "/:schedule_id",
+  authenticate,
+  authorize("Admin", "Staff"),
+  async (req, res) => {
+    try {
+      const sql = `SELECT
     ds.schedule_id,
     c.course_name,
     m.module_name,
@@ -104,15 +108,26 @@ LEFT JOIN schedule_staff ss
     ON ds.schedule_id = ss.schedule_id
 LEFT JOIN users u
     ON ss.staff_id = u.user_id
-WHERE ds.schedule_id = ?`;
-    const [rows] = await db.execute(sql, [req.params.schedule_id]);
-    res.json(success(rows));
-  } catch (err) {
-    console.log(err);
-    res.status(500).json(error("Unable to load daily schedule"));
-  }
-});
-router.post("/", authentication, async (req, res) => {
+WHERE ds.schedule_id = ?
+  AND (? = 'Admin' OR ss.staff_id = ?)`;
+      const [rows] = await db.execute(sql, [
+        req.params.schedule_id,
+        req.user.role,
+        req.user.id,
+      ]);
+
+      if (rows.length === 0) {
+        return res.status(404).json(error("Schedule not found"));
+      }
+
+      res.status(200).json(success(rows));
+    } catch (err) {
+      console.log(err);
+      res.status(500).json(error("Unable to load daily schedule"));
+    }
+  },
+);
+router.post("/add", authenticate, authorize("Admin"), async (req, res) => {
   const sql =
     "INSERT INTO daily_schedules(course_id, module_id, schedule_date, start_time, end_time, session_type, topic, status, created_by) VALUES(?,?,?,?,?,?,?,?,?)";
 
@@ -130,6 +145,10 @@ router.post("/", authentication, async (req, res) => {
 
   const created_by = req.user.id;
 
+  if (!Array.isArray(staffIds) || staffIds.length === 0) {
+    return res.status(400).json(error("At least one staff ID is required"));
+  }
+
   try {
     const [result] = await db.execute(sql, [
       courseId,
@@ -143,15 +162,18 @@ router.post("/", authentication, async (req, res) => {
       created_by,
     ]);
 
-    const staffSql =
-      "INSERT INTO schedule_staff(schedule_id, staff_id) VALUES(?,?)";
+    db.beginTransaction;
+    const staffValues = staffIds.map((staffId) => [result.insertId, staffId]);
+    const [staffResult] = await db.query(
+      "INSERT INTO schedule_staff (schedule_id, staff_id) VALUES ?",
+      [staffValues],
+    );
+    db.commit;
 
-    const [staffResult] = await db.execute(staffSql, [
-      result.insertId,
-      staffIds[0],
-    ]);
-
-    if (result.affectedRows === 1 && staffResult.affectedRows === 1) {
+    if (
+      result.affectedRows === 1 &&
+      staffResult.affectedRows === staffIds.length
+    ) {
       res.status(201).json(
         success({
           id: result.insertId,
