@@ -197,4 +197,130 @@ router.post("/add", authenticate, authorize("Admin"), async (req, res) => {
     res.status(500).json(error("Unable to add daily schedule"));
   }
 });
+router.put("/:scheduleId", authenticate, async (req, res) => {
+  try {
+    const {
+      weekly_schedule_id,
+      course_id,
+      module_id,
+      schedule_date,
+      start_time,
+      end_time,
+      session_type,
+      topic,
+      status,
+    } = req.body;
+
+    // Basic validation to prevent undefined bind parameters
+    if (!course_id || !schedule_date || !start_time || !end_time || !session_type || !topic || !status) {
+      return res.status(400).json(error("Missing required schedule fields"));
+    }
+
+    if (!allowedSessionTypes.includes(session_type)) {
+      return res.status(400).json(
+        error(`Invalid session_type. Allowed values: ${allowedSessionTypes.join(", ")}`)
+      );
+    }
+
+    const [existingRows] = await db.execute(
+      "SELECT weekly_schedule_id FROM daily_schedules WHERE schedule_id = ?",
+      [req.params.scheduleId]
+    );
+
+    if (existingRows.length === 0) {
+      return res.status(404).json(error("Schedule not found"));
+    }
+
+    const desiredWeeklyScheduleId =
+      weekly_schedule_id ?? existingRows[0].weekly_schedule_id;
+
+    const [weeklyRows] = await db.execute(
+      `SELECT 1 FROM weekly_schedules
+       WHERE weekly_schedule_id = ? AND course_id = ? AND module_id = ?`,
+      [desiredWeeklyScheduleId, course_id, module_id ?? null]
+    );
+
+    if (weeklyRows.length === 0) {
+      return res.status(400).json(
+        error("weekly_schedule_id, course_id, and module_id do not match a weekly schedule")
+      );
+    }
+
+    const sql = `
+      UPDATE daily_schedules 
+      SET weekly_schedule_id = ?, course_id = ?, module_id = ?, schedule_date = ?, start_time = ?, 
+          end_time = ?, session_type = ?, topic = ?, status = ? 
+      WHERE schedule_id = ?
+    `;
+
+    const [result] = await db.execute(sql, [
+      desiredWeeklyScheduleId,
+      course_id,
+      module_id ?? null, // Safe fallback if module_id is optional
+      schedule_date,
+      start_time,
+      end_time,
+      session_type,
+      topic,
+      status,
+      req.params.scheduleId,
+    ]);
+
+    if (result.affectedRows === 1) {
+      return res.json(success({ message: "Schedule updated successfully" }));
+    } else {
+      return res.status(404).json(error("Schedule not found"));
+    }
+  } catch (err) {
+    console.error(err);
+    if (err.code === "ER_NO_REFERENCED_ROW_2") {
+      return res.status(400).json(
+        error("weekly_schedule_id, course_id, and module_id do not match a weekly schedule")
+      );
+    }
+    return res.status(500).json(error(err.message));
+  }
+});
+
+// DELETE daily schedule
+router.delete("/:scheduleId", authenticate, async (req, res) => {
+  try {
+    const schedule_id = req.params.scheduleId;
+
+    // Check related teaching logs
+    const [logs] = await db.execute(
+      "SELECT 1 FROM teaching_logs WHERE schedule_id = ? LIMIT 1",
+      [schedule_id]
+    );
+    if (logs.length > 0) {
+      return res
+        .status(409)
+        .json(error("Cannot delete schedule. Teaching logs exist."));
+    }
+
+    // Check related staff assignments
+    const [staff] = await db.execute(
+      "SELECT 1 FROM schedule_staff WHERE schedule_id = ? LIMIT 1",
+      [schedule_id]
+    );
+    if (staff.length > 0) {
+      return res
+        .status(409)
+        .json(error("Cannot delete schedule. Staff assignments exist."));
+    }
+
+    // Delete daily schedule
+    const sql = "DELETE FROM daily_schedules WHERE schedule_id = ?";
+    const [result] = await db.execute(sql, [schedule_id]);
+
+    if (result.affectedRows === 1) {
+      return res.json(success({ message: "Schedule deleted successfully" }));
+    } else {
+      return res.status(404).json(error("Schedule not found"));
+    }
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json(error(err.message));
+  }
+});
 module.exports = router;
