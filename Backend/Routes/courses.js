@@ -2,7 +2,7 @@ const express = require("express");
 const db = require("../utils/db");
 const { success, error } = require("../utils/apiResponse");
 require("dotenv").config();
-const { authenticate, authorize } = require("../auth.js");
+const { authenticate, authorize } = require("../Middlewares/auth");
 const router = express.Router();
 //Course Management
 router.get(
@@ -78,13 +78,14 @@ router.post("/", authenticate, authorize("Admin"), async (req, res) => {
 router.put("/:courseid", authenticate, authorize("Admin"), async (req, res) => {
   try {
     const sql =
-      "UPDATE courses SET course_name=?, description=?, start_date=?, end_date=?, total_planned_hours=? WHERE course_id=?";
+      "UPDATE courses SET course_name=?, description=?, start_date=?, end_date=?, total_planned_hours=? ,status=? WHERE course_id=?";
     const {
       course_name,
       description,
       start_date,
       end_date,
       total_planned_hours,
+      status,
     } = req.body;
     const [rows] = await db.execute(sql, [
       course_name,
@@ -92,6 +93,7 @@ router.put("/:courseid", authenticate, authorize("Admin"), async (req, res) => {
       start_date,
       end_date,
       total_planned_hours,
+      status,
       req.params.courseid,
     ]);
     if (rows.affectedRows > 0) res.json(success({ count: rows.affectedRows }));
