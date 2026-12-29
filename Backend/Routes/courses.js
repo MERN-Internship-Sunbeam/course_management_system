@@ -93,19 +93,6 @@ router.put("/:courseid", authenticate, authorize("Admin"),async (req, res) => {
     res.status(500).json(error("Internal server error"));
   }
 });
-router.delete("/:course_id", authenticate,authorize("Admin"), async (req, res) => {
-  const sql = "DELETE FROM courses WHERE course_id=?";
-  try {
-    const [result] = await db.execute(sql, [req.params.course_id]);
-    if (result.affectedRows > 0) {
-      res.json(success({ count: result.affectedRows }));
-    } else {
-      res.status(404).json(error("Course not found"));
-    }
-  } catch (err) {
-    console.error(err);
-    res.status(500).json(error("Unable to delete course"));
-  }
-});
+
 
 module.exports = router;
