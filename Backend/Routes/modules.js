@@ -1,18 +1,9 @@
 const express = require("express");
 const db = require("../utils/db");
 const { success, error } = require("../utils/apiResponse");
-const { authenticate } = require("../auth.js");
+const { authenticate, authorize } = require("../Middlewares/auth");
 
 const router = express.Router();
-
-router.get("/", authenticate, async (req, res) => {
-  try {
-    const [rows] = await db.execute("SELECT * FROM modules");
-    res.json(success(rows));
-  } catch (err) {
-    res.status(500).json(error("Unable to load modules"));
-  }
-});
 
 router.get("/course/:course_id", authenticate, async (req, res) => {
   try {
@@ -32,22 +23,25 @@ router.get("/:module_id", authenticate, async (req, res) => {
       "SELECT * FROM modules WHERE module_id = ?",
       [req.params.module_id],
     );
-    if (rows[0]) {
-      res.json(success(rows[0]));
-    } else {
-      res.json(error("No module found"));
+
+    if (!rows[0]) {
+      res.status(404).json(error("No module found"));
+      return;
     }
+
+    res.status(200).json(success(rows[0]));
   } catch (err) {
     res.status(500).json(error("Unable to load module"));
   }
 });
 
-router.post("/", authenticate, async (req, res) => {
-  const { course_id, module_name, description, planned_hours } = req.body;
+router.post("/", authenticate, authorize("Admin"), async (req, res) => {
+  const { course_id, module_name, description, planned_hours, status } =
+    req.body;
   try {
     const [result] = await db.execute(
-      "INSERT INTO modules (course_id, module_name, description, planned_hours) VALUES (?, ?, ?, ?)",
-      [course_id, module_name, description, planned_hours],
+      "INSERT INTO modules (course_id, module_name, description, planned_hours,status) VALUES (?, ?, ?, ?,?)",
+      [course_id, module_name, description, planned_hours, status],
     );
     if (result.affectedRows === 1) {
       res.json(
@@ -57,6 +51,7 @@ router.post("/", authenticate, async (req, res) => {
           module_name,
           description,
           planned_hours,
+          status,
         }),
       );
     } else {
@@ -67,41 +62,54 @@ router.post("/", authenticate, async (req, res) => {
   }
 });
 
-router.put("/:module_id", authenticate, async (req, res) => {
-  const { module_name, description, planned_hours } = req.body;
-  try {
-    const [result] = await db.execute(
-      "UPDATE modules SET module_name = ?, description = ?, planned_hours = ? WHERE module_id = ?",
-      [module_name, description, planned_hours, req.params.module_id],
-    );
-    res.json(success({ count: result.affectedRows }));
-  } catch (err) {
-    res.status(500).json(error("Unable to update module"));
-  }
-});
+router.put(
+  "/:module_id",
+  authenticate,
+  authorize("Admin"),
+  async (req, res) => {
+    const { module_name, description, planned_hours, status } = req.body;
+    try {
+      const [result] = await db.execute(
+        "UPDATE modules SET module_name = ?, description = ?, planned_hours = ?,status=? WHERE module_id = ?",
+        [module_name, description, planned_hours, status, req.params.module_id],
+      );
 
-router.patch("/:module_id/status/:status", authenticate, async (req, res) => {
-  try {
-    const [result] = await db.execute(
-      "UPDATE modules SET status = ? WHERE module_id = ?",
-      [req.params.status, req.params.module_id],
-    );
-    res.json(success({ count: result.affectedRows }));
-  } catch (err) {
-    res.status(500).json(error("Unable to update module status"));
-  }
-});
+      if (result.affectedRows === 0) {
+        const [rows] = await db.execute(
+          "SELECT module_id FROM modules WHERE module_id = ?",
+          [req.params.module_id],
+        );
 
-router.delete("/:module_id", authenticate, async (req, res) => {
-  try {
-    const [result] = await db.execute(
-      "DELETE FROM modules WHERE module_id = ?",
-      [req.params.module_id],
-    );
-    res.json(success({ count: result.affectedRows }));
-  } catch (err) {
-    res.status(500).json(error("Unable to delete module"));
-  }
-});
+        if (rows.length === 0) {
+          return res.status(404).json(error("Module not found"));
+        }
+      }
+
+      return res.json(success({ count: result.affectedRows }));
+    } catch (err) {
+      res.status(500).json(error("Unable to update module"));
+    }
+  },
+);
+
+router.delete(
+  "/:module_id",
+  authenticate,
+  authorize("Admin"),
+  async (req, res) => {
+    try {
+      const [result] = await db.execute(
+        "DELETE FROM modules WHERE module_id = ?",
+        [req.params.module_id],
+      );
+      if (!result.affectedRows) {
+        return res.status(404).json(error("Module not found"));
+      }
+      res.json(success({ count: result.affectedRows }));
+    } catch (err) {
+      res.status(500).json(error("Unable to delete module"));
+    }
+  },
+);
 
 module.exports = router;

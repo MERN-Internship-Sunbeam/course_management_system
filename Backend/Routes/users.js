@@ -4,7 +4,7 @@ const {success, error} = require('../utils/apiResponse')
 require('dotenv').config()
 const jwt = require('jsonwebtoken')
 const bcrypt=require('bcrypt')
-const {authenticate,authorize}=require('../auth.js')
+const {authenticate,authorize}=require('../Middlewares/auth')
 const router = express.Router()
 //User Management
 
@@ -38,37 +38,40 @@ router.get("/:userid",authenticate,authorize("Admin"),async(req,res)=>
 })
 
 
+
 router.post("/", authenticate,authorize("Admin"),async(req,res) => {
     try {
         const sql = `INSERT INTO users 
         (name, email, password, phone, designation, role, status) 
         VALUES (?, ?, ?, ?, ?, ?, ?)`;
 
-        const {name,email,password,phone,designation,role,status} = req.body;
+    const { name, email, password, phone, designation, role, status } =
+      req.body;
 
-        // Hash password
-        const hashedPassword = await bcrypt.hash(password, 10);
+    // Hash password
+    const hashedPassword = await bcrypt.hash(password, 10);
 
-        const [rows] = await db.execute(sql, [
-            name,
-            email,
-            hashedPassword,
-            phone,
-            designation,
-            role,
-            status
-        ]);
+    const [rows] = await db.execute(sql, [
+      name,
+      email,
+      hashedPassword,
+      phone,
+      designation,
+      role,
+      status,
+    ]);
 
-        if(rows.affectedRows === 1)
-            res.json(success({user_id: rows.insertId, name, email}));
-        else
-            res.json(error("User not saved"));
-
-    } catch(err) {
-        console.error(err);
-        res.status(500).json(error("Internal server error"));
-    }
+    if (rows.affectedRows === 1)
+      res.json(success({ user_id: rows.insertId, name, email }));
+    else res.json(error("User not saved"));
+  } catch (err) {
+    console.error(err);
+    res.status(500).json(error("Internal server error"));
+  }
 });
+
+
+
 router.put("/:userid",authenticate,authorize("Admin"),async(req,res)=>
 {
     try {
@@ -121,4 +124,4 @@ module.exports = router
 
 
 
-//eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwicm9sZSI6IkFkbWluIiwiaWF0IjoxNzk4NTE4MTc1fQ.05DoGrcrKhCvqAgGGBZKbwSSMX6VUZDLfvs62mV9cU4
+//eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwicm9sZSI6IkFkbWluIiwiaWF0IjoxNzk4NjE0MDgzfQ.3qgeHVtyNP5bvj33LWpON8gGsNppZW8YtR2-yRcP3rw

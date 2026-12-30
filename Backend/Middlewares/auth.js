@@ -1,11 +1,7 @@
 const jwt =require('jsonwebtoken')
 require('dotenv').config()
-const { success, error } = require('./utils/apiResponse');
 
-
-require('dotenv').config();
-
-
+const { success, error } = require('../utils/apiResponse');
 
 const authenticate = (req, res, next) => {
 
