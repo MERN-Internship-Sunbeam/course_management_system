@@ -24,6 +24,9 @@ app.use("/dailyschedule",daily_scheduleRouter)
 app.use("/weeklyschedule",weekly_scheduleRouter)
 app.use("/teachinglog",teaching_logRouter)
 
+app.get("/test", (req, res) => {
+    res.json(success("Server started successfully"))
+})
 
 app.listen(process.env.PORT,(err)=>{  
     if(!err)
