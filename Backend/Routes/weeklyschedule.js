@@ -1,12 +1,12 @@
 const express = require("express")
 const db = require("../utils/db")
 const {success, error} = require("../utils/apiresponce")
-const { authenticate } = require("../Middlewares/auth.js");
+const { authenticate, authorize } = require("../middlewares/auth")
 const router = express.Router()
 
 // INSERT weekly schedule
 
-router.post("/", authenticate, async (req, res) => {
+router.post("/", authenticate,authorize("Admin"), async (req, res) => {
 
     try {
 
@@ -66,7 +66,7 @@ router.post("/", authenticate, async (req, res) => {
 
 // GET all weekly schedules
 
-router.get("/", authenticate, async (req, res) => {
+router.get("/", authenticate,authorize("Admin"), async (req, res) => {
 
     try {
 
@@ -88,7 +88,7 @@ router.get("/", authenticate, async (req, res) => {
 
 // GET weekly schedule by ID
 
-router.get("/:weekly_schedule_id", authenticate, async (req, res) => {
+router.get("/:weekly_schedule_id", authenticate,authorize("Admin"), async (req, res) => {
 
     try {
 
@@ -120,7 +120,7 @@ router.get("/:weekly_schedule_id", authenticate, async (req, res) => {
 
 // UPDATE weekly schedule
 
-router.put("/:weekly_schedule_id", authenticate, async (req, res) => {
+router.put("/:weekly_schedule_id", authenticate,authorize("Admin"), async (req, res) => {
 
     try {
 
@@ -177,7 +177,7 @@ router.put("/:weekly_schedule_id", authenticate, async (req, res) => {
 
 // DELETE weekly schedule
 
-router.delete("/:weekly_schedule_id", authenticate, async (req, res) => {
+router.delete("/:weekly_schedule_id", authenticate,authorize("Admin"), async (req, res) => {
     try {
         const sql = "DELETE FROM weekly_schedules WHERE weekly_schedule_id=?"
 

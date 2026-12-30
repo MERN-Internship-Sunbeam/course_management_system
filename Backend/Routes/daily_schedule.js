@@ -1,9 +1,10 @@
 const express = require("express");
 const db = require("../utils/db");
-const { success, error } = require("../Utils/util");
-const { authenticate, authorize } = require("../Middlewares/auth");
+const { success, error } = require("../utils/apiresponce");
+const { authenticate, authorize } = require("../middlewares/auth");
 
 const router = express.Router();
+const allowedSessionTypes = ["theory", "lab", "practical"];
 
 router.get("/my", authenticate, authorize("Staff"), async (req, res) => {
   try {
@@ -197,7 +198,7 @@ router.post("/add", authenticate, authorize("Admin"), async (req, res) => {
     res.status(500).json(error("Unable to add daily schedule"));
   }
 });
-router.put("/:scheduleId", authenticate, async (req, res) => {
+router.put("/:scheduleId", authenticate,authorize("Admin"), async (req, res) => {
   try {
     const {
       weekly_schedule_id,
@@ -283,7 +284,7 @@ router.put("/:scheduleId", authenticate, async (req, res) => {
 });
 
 // DELETE daily schedule
-router.delete("/:scheduleId", authenticate, async (req, res) => {
+router.delete("/:scheduleId", authenticate,authorize("Admin"), async (req, res) => {
   try {
     const schedule_id = req.params.scheduleId;
 
