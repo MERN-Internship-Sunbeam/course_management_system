@@ -121,4 +121,84 @@ router.get("/:log_id", authenticate, async(req,res)=>{
     }
 })
 
+router.put("/:logId", authenticate, async (req, res) => {
+    try {
+        const {topicsCovered, actualStartTime, actualEndTime, hoursCompleted, remarks} = req.body
+        const sql = `UPDATE teaching_logs SET topics_covered=?, actual_start_time=?, actual_end_time=?,
+                     hours_completed=?, remarks=?, status='pending',
+                     rejected_reason=NULL, reviewed_by=NULL, reviewed_at=NULL
+                     WHERE log_id=? AND staff_id=? AND status<>'approved'`
+        const [result] = await db.execute(sql, [topicsCovered, actualStartTime, actualEndTime,
+            hoursCompleted, remarks, req.params.logId, req.user.id])
+        if (result.affectedRows > 0)
+            res.json(success("Teaching log updated successfully and sent for review"))
+        else
+            res.status(404).json(error("Log not found or cannot be updated"))
+    } catch (err) {
+        console.error(err)
+        res.status(500).json(error("Internal server error"))
+    }
+})
+
+// DELETE: DELETE /logs/:logId
+router.delete("/:logId", authenticate, async (req, res) => {
+    try {
+        const sql = "DELETE FROM teaching_logs WHERE log_id=? AND staff_id=? AND status<>'approved'"
+        const [result] = await db.execute(sql, [req.params.logId, req.user.id])
+        if (result.affectedRows > 0)
+            res.json(success("Teaching log deleted successfully"))
+        else
+            res.status(404).json(error("Log not found or cannot be deleted"))
+    } catch (err) {
+        console.error(err)
+        res.status(500).json(error("Internal server error"))
+    }
+})
+
+// APPROVE: PUT /logs/:logId/review
+router.put("/:logId/review", authenticate, async (req, res, next) => {
+    if (req.body.status !== "approved")
+        return next("route")          // go to the reject route
+
+    try {
+        if (req.user.role !== "Admin")
+            return res.status(403).json(error("Access denied"))
+
+        const sql = `UPDATE teaching_logs SET status='approved', rejected_reason=NULL,
+                     reviewed_by=?, reviewed_at=NOW() WHERE log_id=?`
+        const [result] = await db.execute(sql, [req.user.id, req.params.logId])
+        if (result.affectedRows > 0)
+            res.json(success("Teaching log approved successfully"))
+        else
+            res.status(404).json(error("Log not found"))
+    } catch (err) {
+        console.error(err)
+        res.status(500).json(error("Internal server error"))
+    }
+})
+
+// REJECT: PUT /logs/:logId/review
+router.put("/:logId/review", authenticate, async (req, res) => {
+    try {
+        if (req.user.role !== "Admin")
+            return res.status(403).json(error("Access denied"))
+
+        const {status, rejectionReason} = req.body
+        if (status !== "rejected" || !rejectionReason)
+            return res.status(400).json(error("Valid status and rejection reason required"))
+
+        const sql = `UPDATE teaching_logs SET status='rejected', rejected_reason=?,
+                     reviewed_by=?, reviewed_at=NOW() WHERE log_id=?`
+        const [result] = await db.execute(sql, [rejectionReason, req.user.id, req.params.logId])
+        if (result.affectedRows > 0)
+            res.json(success("Teaching log rejected successfully"))
+        else
+            res.status(404).json(error("Log not found"))
+    } catch (err) {
+        console.error(err)
+        res.status(500).json(error("Internal server error"))
+    }
+})
+
+
 module.exports = router
