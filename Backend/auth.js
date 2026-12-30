@@ -34,9 +34,18 @@ const authenticate = (req, res, next) => {
         return res.status(403).json(error("Invalid or expired token"));
     }
 };
-
-module.exports = { authenticate };
+const authorize=(...roles)=>{
+    return(req,res,next)=>
+    {
+        if(!roles.includes(req.user.role)){
+            res.json(error("Forbidden"))
+            return
+        }
+        next()
+    }
+}
+module.exports = { authenticate,authorize };
     
-module.exports={authenticate}
+
 
 
