@@ -13,6 +13,9 @@ app.use(express.json())
 app.use("/users", usersRouter)
 app.use("/courses", coursesRouter)
 
+app.get("/test", (req, res) => {
+    res.json(success("Server started successfully"))
+})
 
 
 app.listen(process.env.PORT,(err)=>{  
