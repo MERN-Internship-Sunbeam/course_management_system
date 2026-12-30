@@ -1,33 +1,47 @@
-const jwt = require("jsonwebtoken");
-require("dotenv").config();
-const { success, error } = require("../utils/apiResponse");
+const jwt =require('jsonwebtoken')
+require('dotenv').config()
 
-require("dotenv").config();
+const { success, error } = require('../utils/apiResponse');
 
 const authenticate = (req, res, next) => {
-  const authHeader = req.headers.authorization;
 
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return res.status(401).json(error("Token missing"));
-  }
+    const authHeader = req.headers.authorization;
 
-  const token = authHeader.split(" ")[1];
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return res.status(401).json(error("Token missing"));
+    }
 
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const token = authHeader.split(' ')[1];
 
-    req.user = decoded;
+    try {
 
-    console.log("Request:", req.url, "User:", req.user);
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    next();
-  } catch (err) {
-    console.log("JWT Error:", err.message);
+        req.user = decoded;
 
-    return res.status(403).json(error("Invalid or expired token"));
-  }
+        console.log("Request:", req.url, "User:", req.user);
+
+        next();
+
+    } catch (err) {
+
+        console.log("JWT Error:", err.message);
+
+        return res.status(403).json(error("Invalid or expired token"));
+    }
 };
+const authorize=(...roles)=>{
+    return(req,res,next)=>
+    {
+        if(!roles.includes(req.user.role)){
+            res.json(error("Forbidden"))
+            return
+        }
+        next()
+    }
+}
+module.exports = { authenticate,authorize };
+    
 
-module.exports = { authenticate };
 
-module.exports = { authenticate };
+
