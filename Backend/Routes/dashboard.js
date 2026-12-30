@@ -1,7 +1,7 @@
 const express = require('express')
 const db = require('../utils/db')
 const {success, error} = require('../utils/apiResponse')
-const {authenticate} = require('../auth.js')
+const { authenticate, authorize } = require("../Middlewares/auth");
 const router = express.Router()
 
 // SUM() comes back as text or null, so convert to numbers
@@ -9,11 +9,8 @@ const toNumbers = (row) =>
     Object.fromEntries(Object.entries(row).map(([key, value]) => [key, Number(value || 0)]))
 
 // GET /dashboard/admin
-router.get("/admin", authenticate, async (req, res) => {
+router.get("/admin", authenticate, authorize("Admin"), async (req, res) => {
     try {
-        if (req.user.role !== "Admin")
-            return res.status(403).json(error("Access denied"))
-
         const [[staff]] = await db.execute(
             "SELECT COUNT(*) AS activeStaff FROM users WHERE role='Staff' AND status='active'")
 
@@ -44,11 +41,8 @@ router.get("/admin", authenticate, async (req, res) => {
 })
 
 // GET /dashboard/staff
-router.get("/staff", authenticate, async (req, res) => {
+router.get("/staff", authenticate, authorize("Staff"), async (req, res) => {
     try {
-        if (req.user.role !== "Staff")
-            return res.status(403).json(error("Access denied"))
-
         const [[schedules]] = await db.execute(
             `SELECT COUNT(*) AS totalSchedules,
                     SUM(d.status='scheduled' AND d.schedule_date >= CURDATE()) AS upcomingSchedules,
